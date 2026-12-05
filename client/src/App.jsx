@@ -7,6 +7,7 @@ import Courses from './pages/Courses.jsx';
 import CourseDetail from './pages/CourseDetail.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Profile from './pages/Profile.jsx';
+import InstructorProfile from './pages/InstructorProfile.jsx';
 
 
 function App() {
@@ -17,6 +18,8 @@ function App() {
 				<main>
 					<Routes>
 						<Route path="/" element={<Navigate to="/courses" replace />} />
+						
+						<Route path='/instructors/:id' element={<InstructorProfile />} />
 						
 						{/* Live course catalog route */}
 						<Route path="/courses" element={<Courses />} />

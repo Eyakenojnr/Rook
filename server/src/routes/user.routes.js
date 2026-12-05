@@ -5,9 +5,11 @@ import { protect } from '../middlewares/auth.middleware.js';
 
 const router = Router();
 
-// All profile operations require authentication
-router.use(protect);
+// Public route
+router.get('/instructors/:id', userController.getPublicInstructor);
 
+// Protected routes: require active session
+router.use(protect);
 router.get('/me/profile', userController.getProfile);
 router.patch('/change-password', userController.changePassword);
 

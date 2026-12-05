@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import RookIcon from '../components/RookIcon.jsx';
+import { formatName } from '../utils/formatters.js';
 import { Search, User, ChevronLeft, ChevronRight, AlertCircle, BookOpen, RefreshCw } from 'lucide-react';
 
 
@@ -220,10 +221,15 @@ const Courses = () => {
               {/* Card Footer */}
               <div className="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
-                  <User className="w-3.5 h-3.5" />
-                  <span className="truncate max-w-[130px]">
-                    {course.instructor?.name || 'Instructor'}
-                  </span>
+                  <Link
+                    to={`/instructor/${course.instructor?.id}`}
+                    className='flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline'
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    <span className="truncate max-w-[130px]">
+                      {formatName(course.instructor?.name) || 'Instructor'}
+                    </span>
+                  </Link>
                 </div>
 
                 <Link

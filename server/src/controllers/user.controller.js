@@ -32,3 +32,17 @@ export const changePassword = async (req, res, next) => {
         next(error);
     }
 };
+
+export const getPublicInstructor = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const instructor = await userService.getPublicInstructorProfile(id);
+
+        res.status(200).json({
+            status: 'success',
+            data: { instructor },
+        });
+    } catch (error) {
+        next(error);
+    }
+};

@@ -162,3 +162,39 @@ export const getUserProfileDashbooard = async (userId) => {
 		courses: createdCourses,
 	};
 };
+
+/**
+ * Fetch public profile of an instructor and their published courses.
+ */
+export const getPublicInstructorProfile = async (instructorId) => {
+	const instructor = await db.user.findFirst({
+		where: {
+			id: parseInt(instructorId),
+			role: 'INSTRUCTOR',
+		},
+		select: {
+			id: true,
+			name: true,
+			role: true,
+			createdAt: true,
+			courses: {
+				where: { isPublished: true },
+				select: {
+					id: true,
+					title: true,
+					description: true,
+					price: true,
+					thumbnailUrl: true,
+					createdAt: true,
+				},
+				orderBy: { createdAt: 'desc' },
+			},
+		},
+	});
+
+	if (!instructor) {
+		throw new AppError('Instructor not found.', 404);
+	}
+
+	return instructor;
+};

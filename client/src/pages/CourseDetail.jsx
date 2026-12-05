@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { formatName } from '../utils/formatters.js';
 import {
 	Play,
 	CheckCircle,
@@ -84,7 +85,7 @@ const CourseDetail = () => {
 		loadCourseData();
 	}, [loadCourseData]);
 
-	// Handle course enrollment
+	// Handle course enrollment / checkout (Free vs Paid aware)
 	const handleEnroll = async () => {
 		if (!isAuthenticated) {
 			navigate('/login');
@@ -95,7 +96,17 @@ const CourseDetail = () => {
 		setErrorBanner(null);
 
 		try {
-			await api.post(`/courses/${courseId}/enroll`, {});
+			// Call checkout endpoint
+			const response = await api.post(`/courses/${courseId}/checkout`, {});
+			const checkoutData = response.data.data;
+
+			// If a paid course -> Redirect to Paystack checkout URL
+			if (!checkoutData.isFree && checkoutData.authorizationUrl) {
+				window.location.href = checkoutData.authorizationUrl;
+				return;
+			}
+
+			// If a free course -> Proceed with in-place UI unlock
 			setIsEnrolled(true);
 
 			// Fetch progress and refreshed syllabus concurrently without unmounting into loading skeleton
@@ -231,8 +242,13 @@ const CourseDetail = () => {
               {course.description}
             </p>
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pt-1">
-              <User className="w-3.5 h-3.5" />
-              <span>Taught by {course.instructor?.name || 'Instructor'}</span>
+							<Link
+								to={`/instructors/${course.instructor?.id}`}
+								className='flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline pt-1'
+							>
+								<User className="w-3.5 h-3.5" />
+								<span>Taught by {formatName(course.instructor?.name) || 'Instructor'}</span>
+							</Link>
             </div>
           </div>
 
@@ -243,9 +259,15 @@ const CourseDetail = () => {
                 <button
                   onClick={handleEnroll}
                   disabled={enrolling || isInstructor}
-                  className="w-full md:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white text-sm font-semibold rounded-xl shadow-xs transition"
+                  className="w-full md:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
                 >
-                  {enrolling ? 'Enrolling...' : isInstructor ? 'Instructor Access' : 'Enroll in Course'}
+                  {enrolling 
+										? 'Enrolling...' 
+										: isInstructor 
+										? 'Instructor Access' 
+										: Number(course.price) > 0
+										? `Buy Course — $${Number(course.price).toFixed(2)}`
+										: 'Enroll in Free Course'}
                 </button>
                 {!isAuthenticated && (
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center">

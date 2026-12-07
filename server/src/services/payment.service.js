@@ -83,7 +83,7 @@ export const initializeCourseCheckout = async (studentId, courseId) => {
             amount: amountInKobo,
             reference,
             currency: 'NGN',
-            callback_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/courses/${course.id}?payment=completed`,
+            callback_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/courses/${course.id}`,
             metadata: {
                 studentId: student.id,
                 courseId: course.id,
@@ -190,4 +190,96 @@ export const handlePaystackWebhook = async (payload, signatureHeader) => {
     await db.$transaction([paymentQuery, enrollmentQuery]);
 
     return { success: true, reference, studentId, courseId };
+};
+
+/**
+ * Verifies a transaction reference directly with Paystack's API.
+ * Enforces ownership (IDOR prevention) and atomically creates the enrollment.
+ */
+export const verifyPaymentTransaction = async (reference, studentId) => {
+    // Check local payment record
+    const existingPayment = await db.payment.findUnique({
+        where: { reference },
+    });
+
+    // Security Check (IDOR Prevention): Must run before calling Paystack
+    if (existingPayment && existingPayment.studentId !== studentId) {
+        throw new AppError('Access denied. This payment reference does not belong to you.', 403);
+    }
+
+    // Idempotency check
+    if (existingPayment && existingPayment.status === 'SUCCESS') {
+        await db.enrollment.upsert({
+            where: {
+                studentId_courseId: { studentId, courseId: existingPayment.courseId },
+            },
+            update: {},
+            create: { studentId, courseId: existingPayment.courseId },
+        });
+
+        return {
+            alreadyVerified: true,
+            courseId: existingPayment.courseId,
+        };
+    }
+
+    // Call Paystack's Transaction Verification API
+    const paystackRes = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+        {
+            method: 'GET',
+            headers: {
+                Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+                'Content-Type': 'application/json',
+            },
+        }
+    );
+
+    const paystackData = await paystackRes.json();
+
+    if (!paystackRes.ok || !paystackData.status || paystackData.data?.status !== 'success') {
+        throw new AppError('Payment verification failed or transaction was not completed.', 400);
+    }
+
+    // Verify payer identity from Paystack metadata
+    const metadataStudentId = parseInt(paystackData.data.metadata?.studentId);
+    if (!isNaN(metadataStudentId) && metadataStudentId !== studentId) {
+        throw new AppError('Access denied. Transaction belongs to a different user.', 403);
+    }
+
+    const courseId = parseInt(paystackData.data.metadata?.courseId || existingPayment?.courseId);
+    if (isNaN(courseId)) {
+        throw new AppError('Invalid transaction metadata. Cannot identify target course.', 422);
+    }
+
+    // Atomic DB Update & Enrollment
+    await db.$transaction([
+        db.payment.upsert({
+            where: { reference },
+            update: { status: 'SUCCESS' },
+            create: {
+                reference,
+                amount: Number(paystackData.data.amount) / 100,
+                currency: paystackData.data.currency || 'NGN',
+                status: 'SUCCESS',
+                studentId,
+                courseId,
+            },
+        }),
+        db.enrollment.upsert({
+            where: {
+                studentId_courseId: { studentId, courseId },
+            },
+            update: {},
+            create: {
+                studentId,
+                courseId,
+            },
+        }),
+    ]);
+
+    return {
+        success: true,
+        courseId,
+    };
 };

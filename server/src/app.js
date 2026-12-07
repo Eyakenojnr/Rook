@@ -8,6 +8,7 @@ import progressRoutes from './routes/progress.routes.js';
 import quizRoutes from './routes/quiz.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import userRoutes from './routes/user.routes.js';
+import AppError from './utils/appError.js';
 
 
 const app = express();
@@ -37,9 +38,7 @@ app.use('/api/v1/users', userRoutes);
 
 // 404 Route handler (runs if no route match the request)
 app.use((req, res, next) => {
-    const error = new Error(`Route not found - ${req.originalUrl}`);
-    res.status(404);
-    next(error);
+    next(new AppError(`Route not found - ${req.originalUrl}`, 404));
 });
 
 // Global Error Handling middleware

@@ -21,8 +21,9 @@ export const registerUser = async (name, email, password, role) => {
         throw new AppError("An account with this email already exists.", 400);
     }
 
-    // Hash password using standard 12 salt rounds
-    const passwordHash = await bcrypt.hash(password, 12);
+    // Hash password using standard 12 salt rounds and 4 salt rounds for integration test
+    const saltRounds = process.env.NODE_ENV === 'test' ? 4 : 12;
+    const passwordHash = await bcrypt.hash(password, saltRounds);
 
     // Save new user record
     const newUser = await db.user.create({

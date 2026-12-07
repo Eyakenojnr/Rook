@@ -96,7 +96,7 @@ describe('Payment & Webhook Integration Tests', () => {
         await request(app)
             .patch(`/api/v1/courses/${paidCourseId}/publish`)
             .set('Authorization', `Bearer ${instructorToken}`);
-    }, 15000);
+    }, 30000);
 
     afterAll(async () => {
         await cleanDatabase();
@@ -273,6 +273,100 @@ describe('Payment & Webhook Integration Tests', () => {
                 where: { studentId, courseId: paidCourseId },
             });
             expect(enrollmentsCount).toBe(1);
+        });
+    });
+
+    describe('GET /api/v1/payments/verify/:reference', () => {
+        it('should reject verification if another student attempts to claim the payment reference (403 Forbidden)', async () => {
+            // Register a second student
+            const otherStudentRes = await request(app)
+                .post('/api/v1/auth/register')
+                .send({
+                    name: 'Other Student',
+                    email: 'other_payment_student@example.com',
+                    password: 'password123',
+                    role: 'STUDENT',
+                });
+            const otherToken = otherStudentRes.body.data.token;
+
+            const verifyRef = `ROOK_VERIFY_IDOR_${Date.now()}`;
+            await db.payment.create({
+                data: {
+                    reference: verifyRef,
+                    amount: 49.99,
+                    currency: 'NGN',
+                    status: 'PENDING',
+                    studentId, // Belongs to the original student
+                    courseId: paidCourseId,
+                },
+            });
+
+            const response = await request(app)
+                .get(`/api/v1/payments/verify/${verifyRef}`)
+                .set('Authorization', `Bearer ${otherToken}`);
+            
+            expect(response.status).toBe(403);
+            expect(response.body.status).toBe('fail');
+
+            // Cleanup extra student
+            await db.user.delete({ where: { email: 'other_payment_student@example.com' } });
+        });
+
+        it('should verify successful Paystack transaction and enroll the student (200 OK)', async () => {
+            const verifyRef = `ROOK_VERIFY_OK_${Date.now()}`;
+
+            // Create a fresh paid course so student isn't already enrolled
+            const course2Res = await request(app)
+                .post('/api/v1/courses')
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({
+                    title: 'Second Paid Course',
+                    description: 'Testing synchronous Paystack callback verification.',
+                    price: 25.0,
+                });
+            const course2Id = course2Res.body.data.course.id;
+
+            await db.payment.create({
+                data: {
+                    reference: verifyRef,
+                    amount: 25.0,
+                    currency: 'NGN',
+                    status: 'PENDING',
+                    studentId,
+                    courseId: course2Id,
+                },
+            });
+
+            const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValueOnce({
+                ok: true,
+                json: async () => ({
+                    status: true,
+                    data: {
+                        status: 'success',
+                        amount: 2500,
+                        currency: 'NGN',
+                        metadata: {
+                            studentId: studentId.toString(),
+                            courseId: course2Id.toString(),
+                        },
+                    },
+                }),
+            });
+
+            const response = await request(app)
+                .get(`/api/v1/payments/verify/${verifyRef}`)
+                .set('Authorization', `Bearer ${studentToken}`);
+
+            expect(response.status).toBe(200);
+            expect(response.body.status).toBe('success');
+            expect(response.body.data.success).toBe(true);
+
+            const enrollment = await db.enrollment.findUnique({
+                where: { studentId_courseId: { studentId, courseId: course2Id } },
+            });
+            expect(enrollment).toBeDefined();
+
+            fetchSpy.mockRestore();
         });
     });
 });

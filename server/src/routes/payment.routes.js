@@ -25,4 +25,16 @@ router.post(
  */
 router.post('/payments/webhook', paymentController.handleWebhook);
 
+/**
+ * @route   GET /api/v1/payments/verify/:reference
+ * @desc    Verify PAystack transaction and immediately activate enrollment
+ * @access  Private (Students only)
+ */
+router.get(
+    '/payments/verify/:reference',
+    protect,
+    restrictTo('STUDENT'),
+    paymentController.verifyPayment
+);
+
 export default router;

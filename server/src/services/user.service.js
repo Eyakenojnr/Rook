@@ -32,7 +32,8 @@ export const changePassword = async (userId, currentPassword, newPassword) => {
 	}
 
 	// Hash new password and save
-	const newHash = await bcrypt.hash(newPassword, 12);
+	const saltRounds = process.env.NODE_ENV === 'test' ? 4 : 12;
+	const newHash = await bcrypt.hash(newPassword, saltRounds);
 	await db.user.update({
 		where: { id: userId },
 		data: { passwordHash: newHash },

@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatName } from '../utils/formatters.js';
@@ -36,6 +36,10 @@ const CourseDetail = () => {
 	const [completing, setCompleting] = useState(false);
 	const [errorBanner, setErrorBanner] = useState(null);
 	const [issuedCertificate, setIssuedCertificate] = useState(null);
+	const [searchParams, setSearchParams] = useSearchParams();
+	const [verifyingPayment, setVerifyingPayment] = useState(false);
+	const [paymentSuccessMessage, setPaymentSuccessMessage] = useState(null);
+	const verifyingRef = useRef(false);  // Prevents React StrictMode double-calling verify
 
 	// Backend base host for static certificate downloads
 	const backendBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace('/api/v1', '') || 'http://localhost:5000';
@@ -81,9 +85,42 @@ const CourseDetail = () => {
 		}
 	}, [courseId, isAuthenticated, isStudent]);
 
+	// Load course data only when there isn't an active payment reference waiting to be verified
 	useEffect(() => {
-		loadCourseData();
-	}, [loadCourseData]);
+		const hasPaymentRef = searchParams.get('reference') || searchParams.get('trxref');
+		if (!hasPaymentRef) {
+			loadCourseData();
+		}
+	}, [loadCourseData, searchParams]);
+
+	// Intercept Paystack redirect callback (?reference=... or ?trxref=...)
+	useEffect(() => {
+		const reference = searchParams.get('reference') || searchParams.get('trxref');
+
+		if (reference && isAuthenticated && isStudent && !verifyingRef.current) {
+			verifyingRef.current = true;
+
+			const verifyTransaction = async () => {
+				setVerifyingPayment(true);
+				setErrorBanner(null);
+
+				try {
+					await api.get(`/payments/verify/${reference}`);
+					setPaymentSuccessMessage('Payment confirmed! You are now enrolled in this course.');
+
+					// Strip query params; triggers first Hook to load the unlocked course
+					setSearchParams({}, { replace: true });
+				} catch(err) {
+					setErrorBanner(err.response?.data?.message || 'Failed to verify payment. Please contact support.')
+				} finally {
+					setSearchParams({}, { replace: true });
+					setVerifyingPayment(false);
+				}
+			};
+
+			verifyTransaction();
+		}
+	}, [searchParams, isAuthenticated, isStudent, setSearchParams]);
 
 	// Handle course enrollment / checkout (Free vs Paid aware)
 	const handleEnroll = async () => {
@@ -174,6 +211,20 @@ const CourseDetail = () => {
 		}
 	};
 
+	if (verifyingPayment) {
+		return (
+			<div className="max-w-7xl mx-auto px-4 py-24 text-center">
+      	<div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+      	<h2 className="text-xl font-bold text-slate-900 dark:text-white">
+        	Verifying your payment...
+      	</h2>
+				<p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+					Confirming transaction with Paystack to unlock your course.
+				</p>
+    	</div> 
+		);
+	}
+
 	if (loading) {
 		return (
 			<div className="max-w-7xl mx-auto px-4 py-16 text-center text-slate-500 dark:text-slate-400">
@@ -217,6 +268,18 @@ const CourseDetail = () => {
           </span>
         )}
       </div>
+
+			{paymentSuccessMessage && (
+				<div className="mb-6 p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300 rounded-xl text-sm flex items-center justify-between">
+    			<div className="flex items-center gap-2">
+      			<CheckCircle className="w-5 h-5 shrink-0" />
+      			<span>{paymentSuccessMessage}</span>
+    			</div>
+    			<button onClick={() => setPaymentSuccessMessage(null)} className="p-1 hover:opacity-75">
+      			<X className="w-4 h-4" />
+    			</button>
+  			</div>
+			)}
 
 			{/* Global error alert */}
 			{errorBanner && (
@@ -341,10 +404,10 @@ const CourseDetail = () => {
 							<div className='p-6 sm:p-8'>
 								<div className='flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6'>
 									<div>
-										<span className='text-xs font-semi-bold tracking-wider uppercase text-indigo-600 dark:text-indigo-400'>
+										<span className='text-xs font-semibold tracking-wider uppercase text-indigo-600 dark:text-indigo-400'>
 											Lesson {activeLesson.orderIndex}
 										</span>
-										<h2 className='text-xs font-bold text-slate-900 dark:text-white mt-0.5'>
+										<h2 className='text-xl font-bold text-slate-900 dark:text-white mt-0.5'>
 											{activeLesson.title}
 										</h2>
 									</div>
@@ -471,7 +534,11 @@ const CourseDetail = () => {
 
             <div className="flex flex-col gap-2 pt-2">
               <a
-                href={`${backendBaseUrl}${issuedCertificate.certificateUrl}`}
+                href={
+									issuedCertificate.certificateUrl.startsWith('http')
+										? issuedCertificate.certificateUrl
+										: `${backendBaseUrl}${issuedCertificate.certificateUrl}`
+								}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition shadow-xs"

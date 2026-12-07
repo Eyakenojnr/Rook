@@ -14,6 +14,7 @@ const TEST_EMAILS = [
     'payment_instructor@example.com',
     'profile_student@example.com',
     'profile_instructor@example.com',
+    'other_payment_student@example.com'
 ];
 
 /**

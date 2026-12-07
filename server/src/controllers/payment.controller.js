@@ -42,3 +42,23 @@ export const handleWebhook = async (req, res, next) => {
         next(error);
     }
 };
+
+/**
+ * Verifies a Paystack transaction reference and immediately unlocks enrollment.
+ * Access: Private (Student only).
+ */
+export const verifyPayment = async (req, res, next) => {
+    try {
+        const { reference } = req.params;
+        const studentId = req.user.id;
+
+        const result = await paymentService.verifyPaymentTransaction(reference, studentId);
+
+        res.status(200).json({
+            status: 'success',
+            data: result,
+        });
+    } catch (error) {
+        next(error);
+    }
+};

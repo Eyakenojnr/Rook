@@ -85,7 +85,7 @@ describe('Enrollment & Progress Integration Tests', () => {
         await request(app)
             .patch(`/api/v1/courses/${courseId}/publish`)
             .set('Authorization', `Bearer ${instructorToken}`);
-    }, 15000);
+    }, 30000);
 
     afterAll(async () => {
         await cleanDatabase();

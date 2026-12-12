@@ -62,4 +62,19 @@ router.patch(
     courseController.uploadCourseThumbnail
 );
 
+/**
+ * @route   GET /api/v1/courses/instructor/my-courses
+ * @desc    Get all courses created by the authenticated instructor (drafts + published)
+ * @access  Private (Instructors only)
+ */
+router.get(
+  '/instructor/my-courses',
+  protect,
+  restrictTo('INSTRUCTOR'),
+  courseController.getInstructorCourses
+);
+
+// Keep /:id below static routes
+router.get('/:id', courseController.getCourseById);
+
 export default router;

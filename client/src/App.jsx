@@ -8,7 +8,17 @@ import CourseDetail from './pages/CourseDetail.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Profile from './pages/Profile.jsx';
 import InstructorProfile from './pages/InstructorProfile.jsx';
+import InstructorRoute from './components/InstructorRoute.jsx';
+import InstructorLayout from './components/InstructorLayout.jsx';
 
+
+// Temporary placeholders
+const Placeholder = ({ title }) => (
+  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8">
+    <h1 className="text-xl font-bold text-slate-900 dark:text-white">{title}</h1>
+    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Coming in Step 3.</p>
+  </div>
+);
 
 function App() {
 	return (
@@ -27,9 +37,20 @@ function App() {
 						{/* Course detail / Learning player route */}
 						<Route path='/courses/:id' element={<CourseDetail />} />
 
-						{/* Authenticated-only routes */}
+						{/* Authenticated-only routes (all roles) */}
 						<Route element={<ProtectedRoute />}>
 							<Route path='/profile' element={<Profile />} />
+						</Route>
+
+						{/* Instructor-only nested sidebar layout routes */}
+						<Route element={<InstructorRoute />}>
+							<Route path='/instructor' element={<InstructorLayout />}>
+								<Route index element={<Navigate to="dashboard" replace />} />
+								<Route path='dashboard' element={<Placeholder title="instructor Dashboard" />} />
+								<Route path="courses/new" element={<Placeholder title="Create New Course" />} />
+								<Route path="earnings" element={<Placeholder title="Earnings & Withdrawals" />} />
+								<Route path="profile" element={<Profile />} />
+							</Route>
 						</Route>
 
 						{/* Guest-only routes: Authenticated users will be redirected to /courses */}

@@ -283,3 +283,169 @@ export const verifyPaymentTransaction = async (reference, studentId) => {
         courseId,
     };
 };
+
+/**
+ * Computes instructor earnings breakdown, available balance, and withdrawal history.
+ */
+export const getInstructorEarnings = async (instructorId) => {
+    // Fetch successful payments for courses owned by this instructor, plus withdrawal history
+    const [payments, withdrawals] = await Promise.all([
+        db.payment.findMany({
+            where: {
+                status: 'SUCCESS',
+                course: { instructorId },
+            },
+            select: {
+                id: true,
+                reference: true,
+                amount: true,
+                currency: true,
+                createdAt: true,
+                course: {
+                    select: { id: true, title: true },
+                },
+                student: {
+                    select: { id: true, name: true, email: true },
+                },
+            },
+            orderBy: { createdAt: 'desc' },
+        }),
+        db.withdrawal.findMany({
+            where: { instructorId },
+            orderBy: { createdAt: 'desc' },
+        }),
+    ]);
+
+    // Calculate totals in integer Kobo to prevent IEEE-754 floating-point drift
+    const totalEarningsKobo = payments.reduce(
+        (sum, p) => sum + Math.round(Number(p.amount) * 100),
+        0
+    );
+
+    const totalWithdrawnKobo = withdrawals
+        .filter((w) => w.status === 'COMPLETED' || w.status === 'PENDING')
+        .reduce((sum, w) => sum + Math.round(Number(w.amount) * 100),0);
+
+    const availableBalanceKobo = Math.max(totalEarningsKobo - totalWithdrawnKobo, 0);
+
+    // Build per-course revenue breakdown
+    const courseMap = new Map();
+    payments.forEach((p) => {
+        const existing = courseMap.get(p.course.id) || {
+            courseId: p.course.id,
+            courseTitle: p.course.title,
+            salesCount: 0,
+            revenueKobo: 0,
+        };
+        existing.salesCount += 1;
+        existing.revenueKobo += Math.round(Number(p.amount) * 100);
+        courseMap.set(p.course.id, existing);
+    });
+
+    courseBreakdown = Array.from(courseMap.values()).map((c) => ({
+        courseId: c.courseId,
+        courseTitle: c.courseTitle,
+        salesCount: c.salesCount,
+        revenue: c.revenueKobo / 100,
+    }));
+
+    return {
+        summary: {
+            currency: 'NGN',
+            totalEarnings: totalEarningsKobo / 100,
+            totalWithdrawn: totalWithdrawnKobo / 100,
+            availableBalance: availableBalanceKobo / 100,
+            totalSales: payments.length,
+        },
+        courseBreakdown,
+        recentTransactions: payments.map((p) => ({
+            ...p,
+            amount: Number(p.amount),
+        })),
+        withdrawals: withdrawals.map((w) => ({
+            ...w,
+            amount: Number(w.amount),
+        })),
+    };
+};
+
+/**
+ * Process a simulated instructor withdrawal with row-level locking to prevent double-withdrawals.
+ */
+export const requestInstructorWithdrawal = async (
+    instructorId,
+    { amount, bankName, accountNumber, accountName }
+) => {
+    const numericAmount = Number(amount);
+    if (isNaN(numericAmount) || numericAmount < 100) {
+        throw new AppError('Minimum withdrawal amount is ₦100.00', 422);
+    }
+
+    if (!bankName?.trim() || !accountNumber?.trim() || !accountName?.trim()) {
+        throw new AppError('Bank name, account number, and account name are required.', 422);
+    }
+
+    // Validate 10-digit Nigerian NUBAN account number format
+    if (!/^\d{10}$/.test(accountNumber.trim())) {
+        throw new AppError('Account number must be a valid 10-digit NUBAN number.', 422);
+    }
+
+    const requestedKobo = Math.round(numericAmount * 100);
+
+    // Interactive transaction with row-level lock on this instructor's user row
+    return await db.$transaction(
+        async (tx) => {
+            // Lock only this instructor's row so concurrent withrawals serialize safely
+            await tx.$executeRaw`SELECT id FROM users WHERE id = ${instructorId} FOR UPDATE`;
+
+            const [earningsAgg, withdrawalsAgg] = await Promise.all([
+                tx.payment.aggregate({
+                    where: {
+                        status: 'SUCCESS',
+                        course: { instructorId },
+                    },
+                    _sum: { amount: true },
+                }),
+                tx.withdrawal.aggregate({
+                    where: {
+                        instructorId,
+                        status: { in: ['PENDING', 'COMPLETED'] },
+                    },
+                    _sum: { amount: true },
+                }),
+            ]);
+
+            const totalEarningsKobo = Math.round(Number(earningsAgg._sum.amount || 0) * 100);
+            const totalWithdrawnKobo = Math.round(Number(withdrawalsAgg._sum.amount || 0) * 100);
+            const availableKobo = totalEarningsKobo - totalWithdrawnKobo;
+
+            if (requestedKobo > availableKobo) {
+                throw new AppError(
+                    `Insufficient available balance. Available: ₦${(availableKobo / 100).toFixed(2)}.`,
+                    400
+                );
+            }
+
+            const withdrawal = await tx.withdrawal.create({
+                data: {
+                    instructorId,
+                    amount: requestedKobo / 100,
+                    currency: 'NGN',
+                    bankName: bankName.trim(),
+                    accountNumber: accountNumber.trim(),
+                    accountName: accountName.trim(),
+                    status: 'COMPLETED', // simulated instant payout
+                },
+            });
+
+            return {
+                withdrawal: {
+                    ...withdrawal,
+                    amount: Number(withdrawal.amount),
+                },
+                remainingBalance: (availableKobo - requestedKobo) / 100,
+            };
+        },
+        { maxWait: 5000, timeout: 10000 }
+    );
+};

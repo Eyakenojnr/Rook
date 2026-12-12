@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx';
  *  redirects them to courses catalog.
  */
 const GuestRoute = () => {
-    const { isAuthenticated, loading } = useAuth();
+    const { isAuthenticated, isInstructor,loading } = useAuth();
 
     // Wait until AuthContext finishes reading localStorage on initial load
     // - Prevents accidental flash of redirect while the app checks for a token
@@ -16,9 +16,9 @@ const GuestRoute = () => {
         return null;
     }
 
-    // If user is already logged in, redirect them to /courses
+    // If user is already logged in, redirect them to instructor's dashboard if an Instructor, else /courses
     if (isAuthenticated) {
-        return <Navigate to="/courses" replace />;
+        return <Navigate to={isInstructor ? '/instructor/dashboard' : '/courses'} replace />;
     }
 
 	// Otherwise, render the requested guest page (Login or Register)

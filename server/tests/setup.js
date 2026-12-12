@@ -23,42 +23,29 @@ const TEST_EMAILS = [
  */
 export const cleanDatabase = async () => {
     try {
-        // Delete test enrollments (removes FK lock on courses)
-        await db.enrollment.deleteMany({
-            where: {
-                student: { email: { in: TEST_EMAILS } },
-            },
-        });
+        // Delete independent child records concurrently (Certificate cascades from Enrollment)
+        await Promise.all([
+            db.enrollment.deleteMany({
+                where: { student: { email: { in: TEST_EMAILS } } },
+            }),
+            db.payment.deleteMany({
+                where: { student: { email: { in: TEST_EMAILS } } },
+            }),
+            db.withdrawal.deleteMany({
+                where: { instructor: { email: { in: TEST_EMAILS } } },
+            }),
+        ]);
 
-        // Delete test payments and certificates
-        await db.payment.deleteMany({
-            where: {
-                student: { email: { in: TEST_EMAILS } },
-            },
-        });
-
-        await db.certificate.deleteMany({
-            where: {
-                enrollment: {
-                    student: { email: { in: TEST_EMAILS } }
-                },
-            },
-        });
-
-        // Delete test courses (no enrollments or payments reference them)
+        // Delete test courses
         await db.course.deleteMany({
             where: {
-                instructor: {
-                    email: { in: TEST_EMAILS },
-                },
+                instructor: { email: { in: TEST_EMAILS } },
             },
         });
 
         // Delete test users
         await db.user.deleteMany({
-            where: {
-                email: { in: TEST_EMAILS },
-            },
+            where: { email: { in: TEST_EMAILS } },
         });
     } catch (error) {
         console.error('Error during test cleanup:', error.message);

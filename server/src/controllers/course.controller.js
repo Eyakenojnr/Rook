@@ -183,3 +183,19 @@ export const uploadCourseThumbnail = async (req, res, next) => {
         next(error);
     }
 };
+
+/**
+ * Handles fetching all courses (drafts and published) owned by the logged-in instructor.
+ */
+export const getInstructorCourses = async (req, res, next) => {
+    try {
+        const courses = await courseService.getInstructorCourses(req.user.id);
+
+        res.status(200).json({
+            status: 'success',
+            data: { courses },
+        });
+    } catch (error) {
+        next(error);
+    }
+};

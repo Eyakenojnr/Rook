@@ -236,3 +236,29 @@ export const uploadCourseThumbnail = async (courseId, instructorId, fileBuffer) 
         },
     });
 };
+
+/**
+ * Fetches all courses (drafts and published) owned by a specific instructor.
+ */
+export const getInstructorCourses = async (instructorId) => {
+    return await db.course.findMany({
+        where: { instructorId },
+        select: {
+            id: true,
+            title: true,
+            description: true,
+            price: true,
+            isPublished: true,
+            thumbnailUrl: true,
+            createdAt: true,
+            updatedAt: true,
+            _count: {
+                select: {
+                    enrollments: true,
+                    modules: true,
+                },
+            },
+        },
+        orderBy: { createdAt: 'desc' },
+    });
+};

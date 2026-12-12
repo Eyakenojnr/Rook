@@ -21,8 +21,10 @@ const Login = () => {
     setIsSubmitting(true);
 
     try {
-      await login(email, password);
-      navigate('/courses', { replace: true });
+      const loggedInUser = await login(email, password);
+      const destination =
+        loggedInUser.role === 'INSTRUCTOR' ? '/instructor/dashboard' : '/courses';
+      navigate(destination, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password. Please try again.');
     } finally {

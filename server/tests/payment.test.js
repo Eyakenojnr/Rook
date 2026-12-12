@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import crypto from 'crypto';
-import { jest } from '@jest/globals';
+import { expect, jest } from '@jest/globals';
 import request from 'supertest';
 import app from '../src/app.js';
 import { db } from '../src/config/db.js';
@@ -367,6 +367,67 @@ describe('Payment & Webhook Integration Tests', () => {
             expect(enrollment).toBeDefined();
 
             fetchSpy.mockRestore();
+        });
+    });
+
+    describe('Instructor Earnings & Simulated Withdrawals', () => {
+        it('should reject students from viewing instructor earnings (403 Forbidden)', async () => {
+            const response = await request(app)
+                .get('/api/v1/payments/instructor/earnings')
+                .set('Authorization', `Bearer ${studentToken}`);
+
+            expect(response.status).toBe(403);
+        });
+
+        it('should calculate accurate earnings, process a valid withdrawal, and block overdrafts', async () => {
+            // Seed a ₦5000 successful payment on paidCourseId
+            await db.payment.create({
+                data: {
+                    reference: `ROOK_EARN_TEST_${Date.now()}`,
+                    amount: 5000.0,
+                    currency: 'NGN',
+                    status: 'SUCCESS',
+                    studentId,
+                    courseId: paidCourseId,
+                },
+            });
+
+            const earningsBefore = await request(app)
+                .get('/api/v1/payments/instructor/earnings')
+                .set('Authorization', `Bearer ${instructorToken}`);
+
+            expect(earningsBefore.status).toBe(200);
+            const initialBalance = earningsBefore.body.data.summary.availableBalance;
+            expect(initialBalance).toBeGreaterThanOrEqual(5000);
+
+            // Attempt valid withdrawal of #2,000
+            const withdrawRes = await request(app)
+                .post('/api/v1/payments/instructor/withdraw')
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({
+                    amount: 2000,
+                    bankName: 'GTBank',
+                    accountNumber: '0123456789',
+                    accountName: 'Payment Instructor',
+                });
+
+            expect(withdrawRes.status).toBe(201);
+            expect(withdrawRes.body.data.withdrawal.status).toBe('COMPLETED');
+            expect(withdrawRes.body.data.remainingBalance).toBe(initialBalance - 2000);
+
+            // Attempt overdraft withdrawal exceeding remaining balance
+            const overdraftRes = await request(app)
+                .post('/api/v1/payments/instructor/withdraw')
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({
+                    amount: initialBalance,  // exceeds remainingBalanceby 2000
+                    bankName: 'GTBank',
+                    accountNumber: '0123456789',
+                    accountName: 'Payment Instructor',
+                });
+
+            expect(overdraftRes.status).toBe(400);
+            expect(overdraftRes.body.message).toMatch(/insufficient available balance/i);
         });
     });
 });

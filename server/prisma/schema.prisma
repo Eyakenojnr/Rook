@@ -20,6 +20,12 @@ enum PaymentStatus {
   FAILED
 }
 
+enum WithdrawalStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
 // Users Table
 model User {
   id           Int           @id @default(autoincrement())
@@ -33,6 +39,7 @@ model User {
   enrollments  Enrollment[] // Enrolled courses if user is a student
   quizAttempts QuizAttempt[] // Quiz submissions by this student
   payments     Payment[]
+  withdrawals  Withdrawal[]
 
   @@map("users")
 }
@@ -191,4 +198,22 @@ model Payment {
 
   @@index([studentId, courseId])
   @@map("payments")
+}
+
+// Withdrawals Table
+model Withdrawal {
+  id            Int              @id @default(autoincrement())
+  instructorId  Int              @map("instructor_id")
+  instructor    User             @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  amount        Decimal          @db.Decimal(10, 2)
+  currency      String           @default("NGN") @db.VarChar(10)
+  bankName      String           @map("bank_name") @db.VarChar(20)
+  accountNumber String           @map("account_number") @db.VarChar(20)
+  accountName   String           @map("account_name") @db.VarChar(100)
+  status        WithdrawalStatus @default(COMPLETED)
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  @@index([instructorId])
+  @@map("withdrawals")
 }

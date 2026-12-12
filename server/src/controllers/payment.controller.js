@@ -62,3 +62,35 @@ export const verifyPayment = async (req, res, next) => {
         next(error);
     }
 };
+
+export const getInstructorEarnings = async (req, res, next) => {
+    try {
+        const earnings = await paymentService.getInstructorEarnings(req.user.id);
+
+        res.status(200).json({
+            status: 'success',
+            data: earnings,
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const requestWithdrawal = async (req, res, next) => {
+    try {
+        const { amount, bankName, accountNumber, accountName } = req.body;
+        const result = await paymentService.requestInstructorWithdrawal(req.user.id, {
+            amount,
+            bankName,
+            accountNumber,
+            accountName,
+        });
+
+        res.status(201).json({
+            status: 'success',
+            data: result,
+        });
+    } catch (error) {
+        next(error);
+    }
+};

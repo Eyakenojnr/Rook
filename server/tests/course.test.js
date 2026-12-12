@@ -90,4 +90,25 @@ describe('Course & RBAC Integration Tests (/api/v1/courses)', () => {
             expect(foundDraft).toBeUndefined();
         });
     });
+
+    describe('GET /api/v1/courses/instructor/my-courses', () => {
+        it('should reject students from accessing instructor course list (403 Forbidden)', async () => {
+            const response = await request(app)
+                .get('/api/v1/courses/instructor/my-courses')
+                .set('Authorization', `Bearer ${studentToken}`);
+
+            expect(response.status).toBe(403);
+        });
+
+        it('should return all courses (including drafts) owned by the instructor (200 OK)', async () => {
+            const response = await request(app)
+                .get('/api/v1/courses/instructor/my-courses')
+                .set('Authorization', `Bearer ${instructorToken}`);
+
+            expect(response.status).toBe(200);
+            const foundDraft = response.body.data.courses.find((c) => c.id === createdCourseId);
+            expect(foundDraft).toBeDefined();
+            expect(foundDraft.isPublished).toBe(false);
+        });
+    });
 });

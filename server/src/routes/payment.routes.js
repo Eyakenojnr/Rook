@@ -37,4 +37,28 @@ router.get(
     paymentController.verifyPayment
 );
 
+/**
+ * @route   GET /api/v1/payments/instructor/earnings
+ * @desc    Retrieve instructor earnings breakdown and withdrawal ledger
+ * @access  Private (Instructors only)
+ */
+router.get(
+    '/payments/instructor/earnings',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    paymentController.getInstructorEarnings
+);
+
+/**
+ * @route   POST /api/v1/payments/instructor/withdraw
+ * @desc    Submit a simulated bank withdrawal against available earnings
+ * @access  Private (Instructors only)
+ */
+router.post(
+    '/payments/instructor/withdraw',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    paymentController.requestWithdrawal
+);
+
 export default router;

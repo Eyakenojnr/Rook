@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../services/api.js';
-import { formatName, getAvatarInitials } from '../utils/formatters.js';
+import { formatName, getAvatarInitials, formatCurrency } from '../utils/formatters.js';
 import RookIcon from '../components/RookIcon.jsx';
 import { Calendar, BookOpen, AlertCircle, ArrowLeft } from 'lucide-react';
 
@@ -122,7 +122,7 @@ const InstructorProfile = () => {
                 </div>
                 <div className="p-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">
-                    {Number(course.price) === 0 ? 'Free' : `$${Number(course.price).toFixed(2)}`}
+                    {formatCurrency(course.price, { zeroAsFree: true })}
                   </span>
                   <Link
                     to={`/courses/${course.id}`}

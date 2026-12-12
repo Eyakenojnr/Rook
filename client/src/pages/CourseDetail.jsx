@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { formatName } from '../utils/formatters.js';
+import { formatName, formatCurrency } from '../utils/formatters.js';
 import {
 	Play,
 	CheckCircle,
@@ -325,11 +325,11 @@ const CourseDetail = () => {
                   className="w-full md:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer disabled:cursor-not-allowed"
                 >
                   {enrolling 
-										? 'Enrolling...' 
+										? 'Processing...' 
 										: isInstructor 
 										? 'Instructor Access' 
 										: Number(course.price) > 0
-										? `Buy Course — $${Number(course.price).toFixed(2)}`
+										? `Buy Course — ${formatCurrency(course.price)}`
 										: 'Enroll in Free Course'}
                 </button>
                 {!isAuthenticated && (

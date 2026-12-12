@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import RookIcon from '../components/RookIcon.jsx';
-import { formatName } from '../utils/formatters.js';
+import { formatName, formatCurrency } from '../utils/formatters.js';
 import { Search, User, ChevronLeft, ChevronRight, AlertCircle, BookOpen, RefreshCw } from 'lucide-react';
 
 
@@ -66,13 +66,6 @@ const Courses = () => {
 		setSearchInput('');
 		setSearch('');
 		setPagination((prev) => ({ ...prev, page: 1 }));
-	};
-
-	// Format price (display 0 or 0.00 as Free)
-	const formatPrice = (price) => {
-		const num = parseFloat(price);
-		if (isNaN(num) || num === 0) return 'Free';
-		return `$${num.toFixed(2)}`;
 	};
 
 	return (
@@ -203,7 +196,7 @@ const Courses = () => {
 
                   {/* Price Badge */}
                   <span className="absolute top-3 right-3 px-2.5 py-1 text-xs font-semibold rounded-md bg-white/90 dark:bg-slate-900/90 text-slate-900 dark:text-white shadow-xs backdrop-blur-xs border border-slate-200/50 dark:border-slate-700/50">
-                    {formatPrice(course.price)}
+                    {formatCurrency(course.price, { zeroAsFree: true })}
                   </span>
                 </div>
 

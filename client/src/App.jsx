@@ -10,6 +10,7 @@ import Profile from './pages/Profile.jsx';
 import InstructorProfile from './pages/InstructorProfile.jsx';
 import InstructorRoute from './components/InstructorRoute.jsx';
 import InstructorLayout from './components/InstructorLayout.jsx';
+import InstructorDashboard from './pages/InstructorDashboard.jsx';
 
 
 // Temporary placeholders
@@ -46,7 +47,7 @@ function App() {
 						<Route element={<InstructorRoute />}>
 							<Route path='/instructor' element={<InstructorLayout />}>
 								<Route index element={<Navigate to="dashboard" replace />} />
-								<Route path='dashboard' element={<Placeholder title="instructor Dashboard" />} />
+								<Route path='dashboard' element={<InstructorDashboard />} />
 								<Route path="courses/new" element={<Placeholder title="Create New Course" />} />
 								<Route path="earnings" element={<Placeholder title="Earnings & Withdrawals" />} />
 								<Route path="profile" element={<Profile />} />

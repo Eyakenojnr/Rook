@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import * as courseService from '../services/course.service.js';
 import { db } from '../config/db.js';
+import AppError from '../utils/appError.js';
 
 
 // Handle HTTP requests to fetch all published courses (Paginated & Filtered)
@@ -25,15 +26,14 @@ export const getCourses = async (req, res, next) => {
 export const getCourseById = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const course = await courseService.getCourseById(id);
 
+        const course = await courseService.getCourseById(id);
         if (!course) {
-            res.status(404);
-            throw new Error('Course not found.');
+            throw new AppError('Course not found.', 404);
         }
 
-        // Soft Authentication & enrollment check
-        let isAuthorizedToViewVideos = false;
+        let isAuthorizedToViewContent = false;
+        let isOwnerInstructor = false;
 
         if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
             try {
@@ -42,7 +42,8 @@ export const getCourseById = async (req, res, next) => {
 
                 // Check if the user is the Instructor of this course
                 if (decoded.id === course.instructor.id) {
-                    isAuthorizedToViewVideos = true;
+                    isOwnerInstructor = true;
+                    isAuthorizedToViewContent = true;
                 } else {
                     // Check if the user is a student with an active enrollment in this course
                     const enrollment = await db.enrollment.findUnique({
@@ -55,20 +56,26 @@ export const getCourseById = async (req, res, next) => {
                     });
 
                     if (enrollment) {
-                        isAuthorizedToViewVideos = true;
+                        isAuthorizedToViewContent = true;
                     }
                 }
             } catch (jwtError) {
                 // If the token is expired/corrupt, ignore and treat the user as a public guest
-                isAuthorizedToViewVideos = false;
+                isAuthorizedToViewContent = false;
             }
         }
 
+        // Draft Privacy Lock: unpublished drafts are invisible to everyone except the owning instructor
+        if (!course.isPublished && !isOwnerInstructor) {
+            throw new AppError('Course not found.', 404);
+        }
+
         // Syllabus protection: Strip video URLs if the user is not authorized
-        if (!isAuthorizedToViewVideos) {
+        if (!isAuthorizedToViewContent) {
             course.modules.forEach((module) => {
                 module.lessons.forEach((lesson) => {
                     lesson.videoUrl = null;  // Hide the protected lecture video link
+                    lesson.content = null;
                 });
             });
         }

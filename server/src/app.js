@@ -9,6 +9,7 @@ import quizRoutes from './routes/quiz.routes.js';
 import paymentRoutes from './routes/payment.routes.js';
 import userRoutes from './routes/user.routes.js';
 import AppError from './utils/appError.js';
+import notificationRoutes from './routes/notification.routes.js';
 
 
 const app = express();
@@ -35,6 +36,7 @@ app.use('/api/v1', progressRoutes);
 app.use('/api/v1', quizRoutes);
 app.use('/api/v1', paymentRoutes);
 app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 
 // 404 Route handler (runs if no route match the request)
 app.use((req, res, next) => {

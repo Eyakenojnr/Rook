@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link, useSearchParams } from 'react-router-dom';
 import api from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatName, formatCurrency } from '../utils/formatters.js';
@@ -210,6 +210,18 @@ const CourseDetail = () => {
 			setCompleting(false);
 		}
 	};
+	
+	const location = useLocation()
+
+	const handleBack = () => {
+		if (isInstructor) {
+			navigate('/instructor/dashboard');
+		} else if (location.key !== 'default') {
+			navigate(-1);
+		} else {
+			navigate('/courses');
+		}
+	}
 
 	if (verifyingPayment) {
 		return (
@@ -241,8 +253,11 @@ const CourseDetail = () => {
 		return (
 			<div className="max-w-7xl mx-auto px-4 py-16 text-center">
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Course Not Found</h2>
-        <Link to="/courses" className="text-indigo-600 dark:text-indigo-400 mt-2 inline-block">
-          &larr; Back to Catalog
+        <Link
+					to={isInstructor ? '/instructor/dashboard' : '/courses'}
+					className="text-indigo-600 dark:text-indigo-400 mt-2 inline-block"
+				>
+          &larr; {isInstructor ? 'Back to Dashboard' : 'Back to Catalog'}
         </Link>
       </div>
 		);
@@ -254,13 +269,14 @@ const CourseDetail = () => {
 		<div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
       {/* Top Breadcrumb & Return Link */}
       <div className="mb-6 flex items-center justify-between">
-        <Link
-          to="/courses"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+        <button
+          type='button'
+					onClick={handleBack}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Courses
-        </Link>
+          <span>{isInstructor ? 'Back to Dashboard' : 'Back'}</span>
+        </button>
 
         {isInstructor && (
           <span className="text-xs font-medium px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">

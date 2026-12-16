@@ -1,6 +1,7 @@
 import AppError from '../utils/appError.js';
 import { db } from '../config/db.js';
 import { uploadBufferToCloudinary } from '../utils/cloudinaryUploader.js';
+import { notifyEnrolledStudents } from './notification.service.js';
 
 
 /**
@@ -68,6 +69,7 @@ export const getCourseById = async (id) => {
             description: true,
             price: true,
             isPublished: true,
+            thumbnailUrl: true,
             instructor: {
                 select: {
                     id: true,
@@ -85,6 +87,7 @@ export const getCourseById = async (id) => {
                         select: {
                             id: true,
                             title: true,
+                            content: true,
                             orderIndex: true,
                             videoUrl: true,  // Handled/filtered in the controller based on authorization
                         },
@@ -124,17 +127,43 @@ export const updateCourse = async (courseId, instructorId, updateData) => {
         throw new AppError('Access denied. You do not own this course.', 403);
     }
 
-    // Format decimal price if present in updates
-    const formattedData = { ...updateData };
-    if (formattedData.price) {
-        formattedData.price = parseFloat(formattedData.price);
+    // Mass-assignment protection: only allow updating metadata fields
+    const allowedUpdates = {};
+    if (updateData.title !== undefined) {
+        if (updateData.title.trim().length < 5) {
+            throw new AppError('Course title must be at least 5 characters long.', 422);
+        }
+        allowedUpdates.title = updateData.title.trim();
+    }
+    if (updateData.description !== undefined) {
+        if (updateData.description.trim().length < 20) {
+            throw new AppError('Course description must be at least 20 characters long.', 422);
+        }
+        allowedUpdates.description = updateData.description.trim();
+    }
+    if (updateData.price !== undefined) {
+        const parsedPrice = parseFloat(updateData.price);
+        if (isNaN(parsedPrice) || parsedPrice < 0) {
+            throw new AppError('Course price must be 0 or a positive number.', 422);
+        }
+        allowedUpdates.price = parsedPrice;
     }
 
-    // Update the course metadata
-    return await db.course.update({
+    const updatedCourse = await db.course.update({
         where: { id: parseInt(courseId) },
-        data: formattedData,
+        data: allowedUpdates,
     });
+
+    // Notify enrolled students only if the course is already published
+    if (updatedCourse.isPublished) {
+        await notifyEnrolledStudents(
+            updatedCourse.id,
+            'Course Updated',
+            `The instructor updated details for "${updatedCourse.title}".`
+        );
+    }
+
+    return updateCourse;
 };
 
 /**

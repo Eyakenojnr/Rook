@@ -1,5 +1,6 @@
 import { db } from '../config/db.js';
 import AppError from '../utils/appError.js';
+import { notifyEnrolledStudents } from './notification.service.js';
 
 
 /**
@@ -10,6 +11,7 @@ export const createModule = async (courseId, instructorId, title, orderIndex) =>
     // Fetch the target course to verify existence and ownership
     const course = await db.course.findUnique({
         where: { id: parseInt(courseId) },
+        select: { id: true, title: true, instructorId: true, isPublished: true },
     });
 
     if (!course) {
@@ -21,14 +23,24 @@ export const createModule = async (courseId, instructorId, title, orderIndex) =>
         throw new AppError('Access denied. You do not own this course.', 403);
     }
 
-    // Create and return the new module
-    return await db.module.create({
+    const newModule = await db.module.create({
         data: {
             courseId: parseInt(courseId),
             title,
             orderIndex: parseInt(orderIndex),
         },
     });
+
+    // Notify enrolled students if course is live
+    if (course.isPublished) {
+        await notifyEnrolledStudents(
+            course.id,
+            'New Module Added',
+            `A new module "${title} was added to "${course.title}".`
+        );
+    }
+
+    return newModule;
 };
 
 /**
@@ -44,7 +56,10 @@ export const createLesson = async (moduleId, instructorId, lessonData) => {
         include: {
             course: {
                 select: {
+                    id: true,
+                    title: true,
                     instructorId: true,
+                    isPublished: true,
                 },
             },
         },
@@ -59,8 +74,7 @@ export const createLesson = async (moduleId, instructorId, lessonData) => {
         throw new AppError('Access denied. You do not own the parent course of this module.', 403);
     }
 
-    // Create & return the new lesson
-    return await db.lesson.create({
+    const newLesson = await db.lesson.create({
         data: {
             moduleId: parseInt(moduleId),
             title,
@@ -69,4 +83,15 @@ export const createLesson = async (moduleId, instructorId, lessonData) => {
             orderIndex: parseInt(orderIndex),
         },
     });
+
+    // Notify enrolled students if course is live
+    if (targetModule.course.isPublished) {
+        await notifyEnrolledStudents(
+            targetModule.course.id,
+            'New Lesson Added',
+            `A new lesson "${title}" was added to "${targetModule.course.title}".`
+        );
+    }
+
+    return newLesson;
 };

@@ -5,9 +5,10 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "NODE_ENV=test node --experimental-vm-modules -r dotenv/config node_modules/jest/bin/jest.js --runInBand --detectOpenHandles --testTimeout=15000",
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "pretest": "npx prisma generate",
+    "test": "NODE_ENV=test node --experimental-vm-modules -r dotenv/config node_modules/jest/bin/jest.js --runInBand --testTimeout=20000"
   },
   "repository": {
     "type": "git",

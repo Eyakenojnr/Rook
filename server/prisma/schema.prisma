@@ -28,37 +28,39 @@ enum WithdrawalStatus {
 
 // Users Table
 model User {
-  id           Int           @id @default(autoincrement())
-  name         String        @db.VarChar(100)
-  email        String        @unique @db.VarChar(255)
-  passwordHash String        @map("password_hash") @db.VarChar(255)
-  role         Role
-  createdAt    DateTime      @default(now()) @map("created_at")
-  updatedAt    DateTime      @updatedAt @map("updated_at")
-  courses      Course[] // Created by this user if user is an instructor
-  enrollments  Enrollment[] // Enrolled courses if user is a student
-  quizAttempts QuizAttempt[] // Quiz submissions by this student
-  payments     Payment[]
-  withdrawals  Withdrawal[]
+  id            Int            @id @default(autoincrement())
+  name          String         @db.VarChar(100)
+  email         String         @unique @db.VarChar(255)
+  passwordHash  String         @map("password_hash") @db.VarChar(255)
+  role          Role
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  courses       Course[] // Created by this user if user is an instructor
+  enrollments   Enrollment[] // Enrolled courses if user is a student
+  quizAttempts  QuizAttempt[] // Quiz submissions by this student
+  payments      Payment[]
+  withdrawals   Withdrawal[]
+  notifications Notification[]
 
   @@map("users")
 }
 
 // Courses Table
 model Course {
-  id           Int          @id @default(autoincrement())
-  instructorId Int          @map("instructor_id")
-  instructor   User         @relation(fields: [instructorId], references: [id], onDelete: Restrict)
-  title        String       @db.VarChar(255)
-  description  String       @db.Text
-  price        Decimal      @default(0.0) @db.Decimal(10, 2)
-  isPublished  Boolean      @default(false) @map("is_published")
-  thumbnailUrl String?      @map("thumbnail_url") @db.VarChar(255)
-  createdAt    DateTime     @default(now()) @map("created_at")
-  updatedAt    DateTime     @updatedAt @map("updated_at")
-  modules      Module[]
-  enrollments  Enrollment[]
-  payments     Payment[]
+  id            Int            @id @default(autoincrement())
+  instructorId  Int            @map("instructor_id")
+  instructor    User           @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  title         String         @db.VarChar(255)
+  description   String         @db.Text
+  price         Decimal        @default(0.0) @db.Decimal(10, 2)
+  isPublished   Boolean        @default(false) @map("is_published")
+  thumbnailUrl  String?        @map("thumbnail_url") @db.VarChar(255)
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  modules       Module[]
+  enrollments   Enrollment[]
+  payments      Payment[]
+  notifications Notification[]
 
   @@index([instructorId])
   @@map("courses")
@@ -216,4 +218,20 @@ model Withdrawal {
 
   @@index([instructorId])
   @@map("withdrawals")
+}
+
+// Notifications Table
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  Int      @map("course_id")
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title     String   @db.VarChar(150)
+  message   String   @db.Text
+  isRead    Boolean  @default(false) @map("is_read")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, isRead])
+  @@map("notifications")
 }

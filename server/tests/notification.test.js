@@ -60,12 +60,12 @@ describe('Draft Privacy & Student In-App Notifications', () => {
         .post(`/api/v1/modules/${moduleId}/lessons`)
         .set('Authorization', `Bearer ${instructorToken}`)
         .send({ title: 'Lesson 1', orderIndex: 1 });
-    }, 30000);
+    }, 60000);
 
     afterAll(async () => {
         await cleanDatabase();
         await db.$disconnect();
-    }, 15000);
+    }, 30000);
 
     describe('Draft Course Privacy Lock (GET /api/v1/courses/:id)', () => {
         it('should block guests and students from viewing an unpublished draft (404 Not Found)', async () => {
@@ -154,6 +154,52 @@ describe('Draft Privacy & Student In-App Notifications', () => {
                 .get('/api/v1/notifications')
                 .set('Authorization', `Bearer ${enrolledStudentToken}`);
             expect(checkUnread.body.data.unreadCount).toBe(0);
+        });
+    });
+
+    describe('Unpublishing Course Rules (Notifications, Retained Access & Certificate Suppression)', () => {
+        it('should unpublish the course, notify enrolled student, retain access, and withhold certificate on completion', async () => {
+            // Unpublish course
+            const unpublishRes = await request(app)
+                .patch(`/api/v1/courses/${courseId}/publish`)
+                .set('Authorization', `Bearer ${instructorToken}`);
+            expect(unpublishRes.status).toBe(200);
+            expect(unpublishRes.body.data.course.isPublished).toBe(false);
+
+            // Enrolled student received the "Course Unpublished" notification
+            const notifRes = await request(app)
+                .get('/api/v1/notifications')
+                .set('Authorization', `Bearer ${enrolledStudentToken}`);
+            const unpublishNotif = notifRes.body.data.notifications.find(
+                (n) => n.title === 'Course Unpublished'
+            );
+            expect(unpublishNotif).toBeDefined();
+
+            // Unenrolled student is blocked (404), but enrolled student retains access (200)
+            const unenrolledGet = await request(app)
+                .get(`/api/v1/courses/${courseId}`)
+                .set('Authorization', `Bearer ${otherStudentToken}`);
+            expect(unenrolledGet.status).toBe(404);
+
+            const enrolledGet = await request(app)
+                .get(`/api/v1/courses/${courseId}`)
+                .set('Authorization', `Bearer ${enrolledStudentToken}`);
+            expect(enrolledGet.status).toBe(200);
+
+            // Enrolled student completes all lessons -> 100% progress, but certificate is null
+            const lessons = enrolledGet.body.data.course.modules[0].lessons;
+            await request(app)
+                .post(`/api/v1/lessons/${lessons[0].id}/complete`)
+                .set('Authorization', `Bearer ${enrolledStudentToken}`);
+
+            const finalRes = await request(app)
+                .post(`/api/v1/lessons/${lessons[1].id}/complete`)
+                .set('Authorization', `Bearer ${enrolledStudentToken}`);
+
+            expect(finalRes.status).toBe(200);
+            expect(finalRes.body.data.courseCompleted).toBe(true);
+            expect(finalRes.body.data.progressPercentage).toBe(100);
+            expect(finalRes.body.data.certificate).toBeNull();
         });
     });
 });

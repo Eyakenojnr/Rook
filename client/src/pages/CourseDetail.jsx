@@ -200,6 +200,8 @@ const CourseDetail = () => {
 			// Trigger celebration modal if completed
 			if (courseCompleted && certificate) {
 				setIssuedCertificate(certificate);
+			} else if (courseCompleted && !certificate && !course.isPublished) {
+				setPaymentSuccessMessage('All lessons completed! Certificates are unavailable while this course is unpublished.');
 			}
 		} catch (err) {
 			// Catch Sequential Locking violations (400 Bad Request)
@@ -284,6 +286,15 @@ const CourseDetail = () => {
           </span>
         )}
       </div>
+
+			{!course.isPublished && isEnrolled && (
+				<div className="mb-6 p-4 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 rounded-xl text-sm flex items-center gap-2">
+					<AlertCircle className="w-5 h-5 shrink-0" />
+					<span>
+						This course has been unpublished by the instructor. You still have access to all lessons, though certificates cannot be issued while it remains unpublished.
+					</span>
+				</div>
+			)}
 
 			{paymentSuccessMessage && (
 				<div className="mb-6 p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300 rounded-xl text-sm flex items-center justify-between">
@@ -525,9 +536,7 @@ const CourseDetail = () => {
 				</div>
 			</div>
 
-			{/* ========================================================= */}
-      {/*       Automated Certificate Celebration Modal             */}
-      {/* ========================================================= */}
+      {/* Automated Certificate Celebration Modal */}
       {issuedCertificate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 sm:p-8 text-center shadow-xl space-y-5">

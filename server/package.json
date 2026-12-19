@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "pretest": "npx prisma generate",
+    "prisma:generate": "npx prisma generate",
     "test": "NODE_ENV=test node --experimental-vm-modules -r dotenv/config node_modules/jest/bin/jest.js --runInBand --testTimeout=20000"
   },
   "repository": {

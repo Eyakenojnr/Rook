@@ -70,6 +70,9 @@ export const getCourseById = async (id) => {
             price: true,
             isPublished: true,
             thumbnailUrl: true,
+            _count: {
+                select: { enrollments: true },
+            },
             instructor: {
                 select: {
                     id: true,
@@ -222,6 +225,14 @@ export const togglePublishCourse = async (courseId, instructorId) => {
             updatedAt: true,
         },
     });
+
+    if (!willPublish) {
+        await notifyEnrolledStudents(
+            updatedCourse.id,
+            'Course Unpublished',
+            `"${updatedCourse.title}" has been unpublished by the Instructor. You still have access to its lessons, though certificates are paused while course is unpublished.`
+        );
+    }
 
     return updatedCourse;
 };

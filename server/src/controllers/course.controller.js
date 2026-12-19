@@ -65,8 +65,10 @@ export const getCourseById = async (req, res, next) => {
             }
         }
 
-        // Draft Privacy Lock: unpublished drafts are invisible to everyone except the owning instructor
-        if (!course.isPublished && !isOwnerInstructor) {
+        // Draft/Unpublished Privacy Lock:
+        //      Guests and unenrolled students cannot see unpublished courses.
+        //      Owning instructors and already-enrolled students retain access.
+        if (!course.isPublished && !isAuthorizedToViewContent) {
             throw new AppError('Course not found.', 404);
         }
 
@@ -78,6 +80,11 @@ export const getCourseById = async (req, res, next) => {
                     lesson.content = null;
                 });
             });
+        }
+
+        // Hide internal enrollment count from non-owners
+        if (!isOwnerInstructor) {
+            delete course._count;
         }
 
         res.status(200).json({
@@ -95,13 +102,11 @@ export const createCourse = async (req, res, next) => {
         const { title, description, price, thumbnailUrl } = req.body;
 
         if (!title || !description) {
-            res.status(422);
-            throw new Error('Course title and description are required.');
+            throw new AppError('Course title and description are required.', 422);
         }
 
         if (title.length < 5) {
-            res.status(422);
-            throw new Error('Course title must be at least 5 characters long.');
+            throw new AppError('Course title must be at least 5 characters long.', 422);
         }
 
         // Extract instructor ID & Delegate to service layer
@@ -171,8 +176,7 @@ export const uploadCourseThumbnail = async (req, res, next) => {
 
         // Fail-early validation: ensures Multer processes a file
         if (!req.file || !req.file.buffer) {
-            res.status(400);
-            throw new Error("Please select an image file to upload as thumbnail.");
+            throw new AppError("Please select an image file to upload as thumbnail.", 400);
         }
 
         // Delegate to service layer

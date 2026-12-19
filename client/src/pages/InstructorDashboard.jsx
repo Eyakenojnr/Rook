@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 
+
 const InstructorDashboard = () => {
   const [courses, setCourses] = useState([]);
   const [filter, setFilter] = useState('all'); // 'all' | 'published' | 'draft'
@@ -269,10 +270,10 @@ const InstructorDashboard = () => {
                 </div>
 
                 <Link
-                  to={`/courses/${course.id}`}
+                  to={`/instructor/courses/${course.id}`}
                   className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
-                  View Details &rarr;
+                  Manage Course &rarr;
                 </Link>
               </div>
             </div>

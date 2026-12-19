@@ -53,7 +53,14 @@ export const completeLesson = async (studentId, lessonId) => {
             module: {
                 select: { 
                     id: true,
-                    courseId: true 
+                    courseId: true,
+                    course: {
+                        select: {
+                            id: true,
+                            title: true,
+                            isPublished: true,
+                        },
+                    }
                 },
             },
         },
@@ -174,25 +181,21 @@ export const completeLesson = async (studentId, lessonId) => {
         });
 
         if (existingCertificate) {
+            // Preserve certificates already earned before unpublishing
             certificate = existingCertificate;
-        } else {
-            // Fetch metadata needed to generate the certificate
-            const [student, courseDetails] = await Promise.all([
-                db.user.findUnique({ where: { id: studentId }, select: { name: true } }),
-                db.course.findUnique({ where: { id: courseId }, select: { title: true } }),
-            ]);
+        } else if (lesson.module.course.isPublished) {
+            const student = await db.user.findUnique({
+                where: { id: studentId },
+                select: { name: true },
+            });
 
-            // Generate a secure, unique 12-character verification code
             const certVerificationCode = crypto.randomBytes(6).toString('hex').toUpperCase();
-
-            // Invoke the PDF generation utility
             const certificateUrl = await generateCertificatePDF(
                 student.name,
-                courseDetails.title,
+                lesson.module.course.title,
                 certVerificationCode
             );
 
-            // save the certificate record
             certificate = await db.certificate.create({
                 data: {
                     enrollmentId: enrollment.id,

@@ -175,4 +175,62 @@ describe('Enrollment & Progress Integration Tests', () => {
             expect(response.body.data.completedLessonIds).toContain(lesson2Id);
         });
     });
+
+    describe('Cross-Module Sequential Locking', () => {
+        it('should block completing Module 2 Lesson 1 before Module 1 is finished', async () => {
+            const cRes = await request(app)
+                .post('/api/v1/courses')
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({
+                    title: 'Two-Module Lock Test Course',
+                    description: 'Verifies sequential locking crosses module boundaries cleanly.',
+                    price: 0,
+                });
+            const cId = cRes.body.data.course.id;
+
+            const m1 = await request(app)
+                .post(`/api/v1/courses/${cId}/modules`)
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({ title: 'Module 1', orderIndex: 1 });
+            const m2 = await request(app)
+                .post(`/api/v1/courses/${cId}/modules`)
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({ title: 'Module 2', orderIndex: 2 });
+
+            const m1l1 = await request(app)
+                .post(`/api/v1/modules/${m1.body.data.module.id}/lessons`)
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({ title: 'M1 Lesson 1', orderIndex: 1 });
+            const m2l1 = await request(app)
+                .post(`/api/v1/modules/${m2.body.data.module.id}/lessons`)
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({ title: 'M2 Lesson 1', orderIndex: 1 });
+
+            await request(app)
+                .patch(`/api/v1/courses/${cId}/publish`)
+                .set('Authorization', `Bearer ${instructorToken}`);
+            await request(app)
+                .post(`/api/v1/courses/${cId}/enroll`)
+                .set('Authorization', `Bearer ${studentToken}`);
+
+            // Must block Module 2 Lesson 1 while Module 1 Lesson 1 is incomplete
+            const blocked = await request(app)
+                .post(`/api/v1/lessons/${m2l1.body.data.lesson.id}/complete`)
+                .set('Authorization', `Bearer ${studentToken}`);
+            expect(blocked.status).toBe(400);
+            expect(blocked.body.message).toMatch(/must complete the previous lesson/i);
+
+            // Complete Module 1 Lesson 1 first -> now Module 2 Lesson 1 unlocks
+            const passM1 = await request(app)
+                .post(`/api/v1/lessons/${m1l1.body.data.lesson.id}/complete`)
+                .set('Authorization', `Bearer ${studentToken}`);
+            expect(passM1.status).toBe(200);
+
+            const passM2 = await request(app)
+                .post(`/api/v1/lessons/${m2l1.body.data.lesson.id}/complete`)
+                .set('Authorization', `Bearer ${studentToken}`);
+            expect(passM2.status).toBe(200);
+            expect(passM2.body.data.courseCompleted).toBe(true);
+        });
+    });
 });

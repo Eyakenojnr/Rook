@@ -29,4 +29,16 @@ router.post(
     curriculumController.createLesson
 );
 
+/**
+ * @route   PUT /api/v1/lessons/:lessonId
+ * @desc    Update an existing lesson's title, content, or videoUrl
+ * @access  Private (Course Owner Instructor only)
+ */
+router.put(
+    '/lessons/:lessonId',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    curriculumController.updateLesson
+);
+
 export default router;

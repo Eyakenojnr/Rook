@@ -69,3 +69,20 @@ export const createLesson = async (req, res, next) => {
         next(error);
     }
 };
+
+// Handles HTTP requests to update an existing lesson's content.
+export const updateLesson = async (req, res, next) => {
+    try {
+        const { lessonId } = req.params;
+        const instructorId = req.user.id;
+
+        const lesson = await curriculumService.updateLesson(lessonId, instructorId, req.body);
+
+        res.status(200).json({
+            status: 'success',
+            data: { lesson },
+        });
+    } catch (error) {
+        next(error);
+    }
+};

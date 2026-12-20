@@ -11,6 +11,7 @@ describe('Draft Privacy & Student In-App Notifications', () => {
     let instructorToken;
     let courseId;
     let moduleId;
+    let lesson2Id;
     let notificationId;
 
     beforeAll(async () => {
@@ -41,25 +42,31 @@ describe('Draft Privacy & Student In-App Notifications', () => {
 
         // Create draft course + 1 module + 1 lesson
         const courseRes = await request(app)
-        .post('/api/v1/courses')
-        .set('Authorization', `Bearer ${instructorToken}`)
-        .send({
-            title: 'Notification Lifecycle Course',
-            description: 'Testing draft privacy and live update notifications.',
-            price: 0,
-        });
+            .post('/api/v1/courses')
+            .set('Authorization', `Bearer ${instructorToken}`)
+            .send({
+                title: 'Notification Lifecycle Course',
+                description: 'Testing draft privacy and live update notifications.',
+                price: 0,
+            });
         courseId = courseRes.body.data.course.id;
 
         const modRes = await request(app)
-        .post(`/api/v1/courses/${courseId}/modules`)
-        .set('Authorization', `Bearer ${instructorToken}`)
-        .send({ title: 'Module 1', orderIndex: 1 });
+            .post(`/api/v1/courses/${courseId}/modules`)
+            .set('Authorization', `Bearer ${instructorToken}`)
+            .send({ title: 'Module 1', orderIndex: 1 });
         moduleId = modRes.body.data.module.id;
 
         await request(app)
-        .post(`/api/v1/modules/${moduleId}/lessons`)
-        .set('Authorization', `Bearer ${instructorToken}`)
-        .send({ title: 'Lesson 1', orderIndex: 1 });
+            .post(`/api/v1/modules/${moduleId}/lessons`)
+            .set('Authorization', `Bearer ${instructorToken}`)
+            .send({ title: 'Lesson 1', orderIndex: 1 });
+
+        const lesson2Res = await request(app)
+            .post(`/api/v1/modules/${moduleId}/lessons`)
+            .set('Authorization', `Bearer ${instructorToken}`)
+            .send({ title: 'Lesson 2: Original', orderIndex: 2 });
+        lesson2Id = lesson2Res.body.data.lesson.id;
     }, 60000);
 
     afterAll(async () => {
@@ -106,12 +113,13 @@ describe('Draft Privacy & Student In-App Notifications', () => {
                 .send({ title: 'Notification Lifecycle Course v2' });
             expect(updateRes.status).toBe(200);
 
-            // Add a new lesson to published course -> triggers notification
-            const lesson2Res = await request(app)
-                .post(`/api/v1/modules/${moduleId}/lessons`)
+            // Edit an existing lesson on the published course -> triggers notification
+            const lessonEditRes = await request(app)
+                .put(`/api/v1/lessons/${lesson2Id}`)
                 .set('Authorization', `Bearer ${instructorToken}`)
-                .send({ title: 'Lesson 2: New Content', orderIndex: 2 });
-            expect(lesson2Res.status).toBe(201);
+                .send({ title: 'Lesson 2: Updated Content', content: 'Updated notes.' });
+            expect(lessonEditRes.status).toBe(200);
+            expect(lessonEditRes.body.data.lesson.title).toBe('Lesson 2: Updated Content');
 
             // Enrolled student should have 2 unread notifications
             const notifRes = await request(app)
@@ -154,6 +162,22 @@ describe('Draft Privacy & Student In-App Notifications', () => {
                 .get('/api/v1/notifications')
                 .set('Authorization', `Bearer ${enrolledStudentToken}`);
             expect(checkUnread.body.data.unreadCount).toBe(0);
+        });
+
+        it('should block adding new modules or lessons once a student has enrolled (400 Bad Request)', async () => {
+            const modRes = await request(app)
+                .post(`/api/v1/courses/${courseId}/modules`)
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({ title: 'Module 2 Blocked', orderIndex: 2 });
+            expect(modRes.status).toBe(400);
+            expect(modRes.body.message).toMatch(/after students have enrolled/i);
+
+            const lessonRes = await request(app)
+                .post(`/api/v1/modules/${moduleId}/lessons`)
+                .set('Authorization', `Bearer ${instructorToken}`)
+                .send({ title: 'Lesson 3 Blocked', orderIndex: 3 });
+            expect(lessonRes.status).toBe(400);
+            expect(lessonRes.body.message).toMatch(/after students have enrolled/i);
         });
     });
 

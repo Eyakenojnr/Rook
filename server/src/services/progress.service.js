@@ -53,6 +53,7 @@ export const completeLesson = async (studentId, lessonId) => {
             module: {
                 select: { 
                     id: true,
+                    orderIndex: true,
                     courseId: true,
                     course: {
                         select: {
@@ -89,37 +90,47 @@ export const completeLesson = async (studentId, lessonId) => {
         );
     }
 
-    // Sequential Locking Check
-    // If this is NOT the first lesson of the module (orderIndex > 1),
-    // they must complete the previous lesson first.
-    if (lesson.orderIndex > 1) {
-        // Query the database to find the lesson immediately preceding this one
-        const previousLesson = await db.lesson.findFirst({
-            where: {
-                moduleId: lesson.moduleId,
-                orderIndex: lesson.orderIndex - 1,
-            },
-        });
-
-        // If a preceding lesson exists, verify that the student has completed it
-        if (previousLesson) {
-            const previousProgress = await db.lessonProgress.findUnique({
-                where: {
-                    enrollmentId_lessonId: {
-                        enrollmentId: enrollment.id,
-                        lessonId: previousLesson.id,
+    // Cross-Module Sequential Locking Guard
+    // Finds the first incomplete lesson in an earlier module OR earlier in the same module
+    const firstIncompletePriorLesson = await db.lesson.findFirst({
+        where: {
+            OR: [
+                {
+                    module: {
+                        courseId,
+                        orderIndex: { lt: lesson.module.orderIndex },
                     },
                 },
-            });
+                {
+                    moduleId: lesson.moduleId,
+                    orderIndex: { lt: lesson.orderIndex },
+                },
+            ],
+            progresses: {
+                none: {
+                    enrollmentId: enrollment.id,
+                    isCompleted: true,
+                },
+            },
+        },
+        orderBy: [
+            { module: { orderIndex: 'asc' } },
+            { orderIndex: 'asc' },
+        ],
+        select: {
+            id: true,
+            title: true,
+            module: {
+                select: { title: true },
+            },
+        },
+    });
 
-            // If no completion record is found, block the transaction
-            if (!previousProgress) {
-                throw new AppError(
-                    `Access denied. You must complete the previous lesson "${previousLesson.title}" before starting this one.`,
-                    400
-                );
-            }
-        }
+    if (firstIncompletePriorLesson) {
+        throw new AppError(
+            `Access denied. You must complete the previous lesson "${firstIncompletePriorLesson.title}" in "${firstIncompletePriorLesson.module.title}" before starting this one.`,
+            400
+        );
     }
 
     // Assessment Gate Guard: Check if this lesson has a quiz attached to it

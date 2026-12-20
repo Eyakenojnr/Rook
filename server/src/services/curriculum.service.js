@@ -5,13 +5,19 @@ import { notifyEnrolledStudents } from './notification.service.js';
 
 /**
  * Create a new module within a course.
- * Enforces course ownership verification before insertion.
+ * Locked once at least one student has enrolled.
  */
 export const createModule = async (courseId, instructorId, title, orderIndex) => {
-    // Fetch the target course to verify existence and ownership
     const course = await db.course.findUnique({
         where: { id: parseInt(courseId) },
-        select: { id: true, title: true, instructorId: true, isPublished: true },
+        select: {
+            id: true,
+            title: true,
+            instructorId: true,
+            _count: {
+                select: { enrollments: true },
+            }
+        },
     });
 
     if (!course) {
@@ -23,29 +29,26 @@ export const createModule = async (courseId, instructorId, title, orderIndex) =>
         throw new AppError('Access denied. You do not own this course.', 403);
     }
 
-    const newModule = await db.module.create({
+    // Structural Lock: Prevent changing syllabus structure after students enroll
+    if (course._count.enrollments > 0) {
+        throw new AppError(
+            "Cannot add modules after students have enrolled in this course. You can only edit existing course and lesson content.",
+            400
+        );
+    }
+
+    return await db.module.create({
         data: {
             courseId: parseInt(courseId),
             title,
             orderIndex: parseInt(orderIndex),
         },
     });
-
-    // Notify enrolled students if course is live
-    if (course.isPublished) {
-        await notifyEnrolledStudents(
-            course.id,
-            'New Module Added',
-            `A new module "${title} was added to "${course.title}".`
-        );
-    }
-
-    return newModule;
 };
 
 /**
  * Create a new lesson inside a module.
- * Enforces deep course ownership verification.
+ * Locked once at least one student has enrolled in the parent course.
  */
 export const createLesson = async (moduleId, instructorId, lessonData) => {
     const { title, content, videoUrl, orderIndex } = lessonData;
@@ -59,7 +62,9 @@ export const createLesson = async (moduleId, instructorId, lessonData) => {
                     id: true,
                     title: true,
                     instructorId: true,
-                    isPublished: true,
+                    _count: {
+                        select: { enrollments: true },
+                    },
                 },
             },
         },
@@ -74,7 +79,15 @@ export const createLesson = async (moduleId, instructorId, lessonData) => {
         throw new AppError('Access denied. You do not own the parent course of this module.', 403);
     }
 
-    const newLesson = await db.lesson.create({
+    // Structural Lock: Prevent changing syllabus structure after students enroll
+    if (targetModule.course._count.enrollments > 0) {
+        throw new AppError(
+            'Cannot add lessons after students have enrolled in this course. You can only edit existing lesson content.',
+            400
+        );
+    }
+
+    return await db.lesson.create({
         data: {
             moduleId: parseInt(moduleId),
             title,
@@ -83,15 +96,75 @@ export const createLesson = async (moduleId, instructorId, lessonData) => {
             orderIndex: parseInt(orderIndex),
         },
     });
+};
 
-    // Notify enrolled students if course is live
-    if (targetModule.course.isPublished) {
+/**
+ * Updates an existing lesson's content fields (title, content, videourl).
+ * Allowed even after students enroll; notifies enrolled students if course is published.
+ */
+export const updateLesson = async (lessonId, instructorId, updateData) => {
+    const parsedLessonId = parseInt(lessonId);
+    if (isNaN(parsedLessonId)) {
+        throw new AppError('Invalid lesson ID.', 400);
+    }
+
+    const lesson = await db.lesson.findUnique({
+        where: { id: parsedLessonId },
+        include: {
+            module: {
+                select: {
+                    course: {
+                        select: {
+                            id: true,
+                            title: true,
+                            instructorId: true,
+                            isPublished: true,
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    if (!lesson) {
+        throw new AppError('Lesson not found.', 404);
+    }
+
+    if (lesson.module.course.instructorId !== instructorId) {
+        throw new AppError('Access denied. You do not own the parent course of this lesson.', 403);
+    }
+
+    // Mass-assignment protection: only allow editing content fields, never structure/order
+    const allowedUpdates = {};
+    if (updateData.title !== undefined) {
+        if (typeof updateData.title !== 'string' || updateData.title.trim().length < 2) {
+            throw new AppError('Lesson title must be at least 2 characters long.', 422);
+        }
+        allowedUpdates.title = updateData.title.trim();
+    }
+    if (updateData.content !== undefined) {
+        allowedUpdates.content = updateData.content ? String(updateData.content).trim() : null;
+    }
+    if (updateData.videoUrl !== undefined) {
+        allowedUpdates.videoUrl = updateData.videoUrl ? String(updateData).trim() : null;
+    }
+
+    if (Object.keys(allowedUpdates).length === 0) {
+        throw new AppError('No valid fields provided for update.', 422);
+    }
+
+    const updatedLesson = await db.lesson.update({
+        where: { id: parsedLessonId },
+        data: allowedUpdates,
+    });
+
+    if (lesson.module.course.isPublished) {
         await notifyEnrolledStudents(
-            targetModule.course.id,
-            'New Lesson Added',
-            `A new lesson "${title}" was added to "${targetModule.course.title}".`
+            lesson.module.course.id,
+            'Lesson Updated',
+            `The instructor updated "${updateLesson.title}" in "${lesson.module.course.title}".`
         );
     }
 
-    return newLesson;
-};
+    return updatedLesson;
+}

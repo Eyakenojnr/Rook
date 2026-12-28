@@ -18,6 +18,13 @@ const TEST_EMAILS = [
     'notif_student@example.com',
     'notif_other_student@example.com',
     'notif_instructor@example.com',
+    'curr_student@example.com',
+    'curr_instructor@example.com',
+    'curr_other_instructor@example.com',
+    'full_instructor@example.com',
+    'full_other_instructor@example.com',
+    'full_student1@example.com',
+    'full_student2@example.com',
 ];
 
 /**

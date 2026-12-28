@@ -82,8 +82,15 @@ export const getCourseById = async (req, res, next) => {
             });
         }
 
-        // Hide internal enrollment count from non-owners
-        if (!isOwnerInstructor) {
+        // Attach owner-only student stats; hinde internal counts from non-owners
+        if (isOwnerInstructor) {
+            const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+            course.studentStats = await courseService.getCourseStudentStats(
+                course.id,
+                totalLessons,
+                course._count?.enrollments || 0
+            );
+        } else {
             delete course._count;
         }
 
@@ -205,6 +212,32 @@ export const getInstructorCourses = async (req, res, next) => {
         res.status(200).json({
             status: 'success',
             data: { courses },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteCourse = async (req, res, next) => {
+    try {
+        const result = await courseService.deleteCourse(req.params.id, req.user.id);
+        res.status(200).json({ status: 'success', data: result });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const saveFullCourse = async (req, res, next) => {
+    try {
+        const course = await courseService.saveFullCourse(
+            req.params.id,
+            req.user.id,
+            req.body
+        );
+
+        res.status(200).json({
+            status: 'success',
+            data: { course },
         });
     } catch (error) {
         next(error);

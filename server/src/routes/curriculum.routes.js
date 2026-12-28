@@ -41,4 +41,39 @@ router.put(
     curriculumController.updateLesson
 );
 
+router.put(
+    '/modules/:moduleId',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    curriculumController.updateModule
+);
+
+router.delete(
+    '/modules/:moduleId',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    curriculumController.deleteModule
+);
+
+router.patch(
+    '/courses/:courseId/modules/reorder',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    curriculumController.reorderModules
+);
+
+router.delete(
+    '/lessons/:lessonId',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    curriculumController.deleteLesson
+);
+
+router.patch(
+    '/modules/:moduleId/lessons/reorder',
+    protect,
+    restrictTo('INSTRUCTOR'),
+    curriculumController.reorderLessons
+);
+
 export default router;

@@ -15,13 +15,6 @@ const router = Router();
 router.get('/', courseController.getCourses);
 
 /**
- * @route  GET  /api/v1/courses/:id
- * @desc  Get course syllabuls (hides lesson videos if not enrolled or not the instructor)
- * @access  Public (uses soft authentication inside the controller)
- */
-router.get('/:id', courseController.getCourseById);
-
-/**
  * @route  POST /api/v1/courses
  * @desc  Create a new course draft
  * @access  Private (Instructors only)
@@ -36,6 +29,18 @@ courseController.createCourse);
  */
 router.put('/:id', protect, restrictTo('INSTRUCTOR'),
 courseController.updateCourse);
+
+/**
+ * @route   PUT /api/v1/courses/:id/full
+ * @desc    Atomically save course metadata, modules, and lessons in one transaction
+ * @access  Private (Course Owner Instructor only)
+ */
+router.put(
+	'/:id/full',
+	protect,
+	restrictTo('INSTRUCTOR'),
+	courseController.saveFullCourse
+);
 
 /**
  * @route   PATCH /api/v1/courses/:id/publish
@@ -74,7 +79,23 @@ router.get(
   courseController.getInstructorCourses
 );
 
-// Keep /:id below static routes
-router.get('/:id', courseController.getCourseById);
+/**
+ * @route  GET  /api/v1/courses/:id
+ * @desc  Get course syllabus (hides lesson videos if not enrolled or not the instructor)
+ * @access  Public (uses soft authentication inside the controller)
+ */
+router.get('/:id', courseController.getCourseById);  // Keep /:id below static routes
+
+/**
+ * @route   DELETE /api/v1/courses/:id
+ * @desc    Delete a course with zero enrollments and zero payment records
+ * @access  Private (Course Owner Instructor only)
+ */
+router.delete(
+  '/:id',
+  protect,
+  restrictTo('INSTRUCTOR'),
+  courseController.deleteCourse
+);
 
 export default router;

@@ -86,3 +86,60 @@ export const updateLesson = async (req, res, next) => {
         next(error);
     }
 };
+
+export const updateModule = async (req, res, next) => {
+    try {
+        const updatedModule = await curriculumService.updateModule(
+            req.params.moduleId,
+            req.user.id,
+            req.body.title
+        );
+        res.status(200).json({ status: 'success', data: { module: updatedModule } });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteModule = async (req, res, next) => {
+    try {
+        const result = await curriculumService.deleteModule(req.params.moduleId, req.user.id);
+        res.status(200).json({ status: 'success', data: result });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reorderModules = async (req, res, next) => {
+    try {
+        const modules = await curriculumService.reorderModules(
+            req.params.courseId,
+            req.user.id,
+            req.body.orderedIds
+        );
+        res.status(200).json({ status: 'success', data: { modules } });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const deleteLesson = async (req, res, next) => {
+    try {
+        const result = await curriculumService.deleteLesson(req.params.lessonId, req.user.id);
+        res.status(200).json({ status: 'success', data: result });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const reorderLessons = async (req, res, next) => {
+    try {
+        const lessons = await curriculumService.reorderLessons(
+            req.params.moduleId,
+            req.user.id,
+            req.body.orderedIds
+        );
+        res.status(200).json({ status: 'success', data: { lessons } });
+    } catch (error) {
+        next(error);
+    }
+};

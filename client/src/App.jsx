@@ -13,6 +13,7 @@ import InstructorLayout from './components/InstructorLayout.jsx';
 import InstructorDashboard from './pages/InstructorDashboard.jsx';
 import CreateCourse from './pages/CreateCourse.jsx';
 import ManageCourse from './pages/ManageCourse.jsx';
+import EditCourse from './pages/EditCourse.jsx';
 
 
 // Temporary placeholders
@@ -52,6 +53,7 @@ function App() {
 								<Route path='dashboard' element={<InstructorDashboard />} />
 								<Route path='courses/new' element={<CreateCourse />} />
 								<Route path='courses/:id' element={<ManageCourse />} />
+								<Route path='courses/:id/edit' element={<EditCourse />} />
 								<Route path="earnings" element={<Placeholder title="Earnings & Withdrawals" />} />
 								<Route path="profile" element={<Profile />} />
 							</Route>

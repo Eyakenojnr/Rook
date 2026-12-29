@@ -37,6 +37,19 @@ export const createModule = async (courseId, instructorId, title, orderIndex) =>
         );
     }
 
+    const existingPosition = await db.module.findUnique({
+        where: {
+            courseId_orderIndex: {
+                courseId: parseInt(courseId),
+                orderIndex: parseInt(orderIndex),
+            },
+        },
+    });
+
+    if (existingPosition) {
+        throw new AppError(`A module already exists at position ${orderIndex} in this course.`, 409);
+    }
+
     return await db.module.create({
         data: {
             courseId: parseInt(courseId),
@@ -85,6 +98,19 @@ export const createLesson = async (moduleId, instructorId, lessonData) => {
             'Cannot add lessons after students have enrolled in this course. You can only edit existing lesson content.',
             400
         );
+    }
+
+    const existingPosition = await db.lesson.findUnique({
+        where: {
+            moduleId_orderIndex: {
+                moduleId: parseInt(moduleId),
+                orderIndex: parseInt(orderIndex),
+            },
+        },
+    });
+
+    if (existingPosition) {
+        throw new AppError(`A lesson already exists at position ${orderIndex} in this module.`, 409);
     }
 
     return await db.lesson.create({
@@ -304,6 +330,9 @@ export const deleteModule = async (moduleId, instructorId) => {
     // Batch array transaction: atomic delete + compact orderIndex to 1..N
     await db.$transaction([
         db.module.delete({ where: { id: parsedModuleId } }),
+        ...remainingIds.map((id) =>
+            db.module.update({ where: { id }, data: { orderIndex: -id } })
+        ),
         ...remainingIds.map((id, idx) =>
             db.module.update({ where: { id }, data: { orderIndex: idx + 1 } })
         ),
@@ -349,17 +378,20 @@ export const reorderModules = async (courseId, instructorId, orderedIds) => {
     const existingIds = course.modules.map((m) => m.id);
     const validOrderedIds = validateExactOrderIds(orderedIds, existingIds, 'module');
 
-    const updatedModules = await db.$transaction(
-        validOrderedIds.map((id, idx) =>
+    const txResults = await db.$transaction([
+        ...validOrderedIds.map((id) =>
+            db.module.update({ where: { id }, data: { orderIndex: -id } })
+        ),
+        ...validOrderedIds.map((id, idx) =>
             db.module.update({
                 where: { id },
                 data: { orderIndex: idx + 1 },
                 select: { id: true, title: true, orderIndex: true },
             })
-        )
-    );
+        ),
+    ]);
 
-    return updatedModules;
+    return txResults.slice(validOrderedIds.length);
 }
 
 /**
@@ -429,6 +461,9 @@ export const deleteLesson = async (lessonId, instructorId) => {
 
     await db.$transaction([
         db.lesson.delete({ where: { id: parsedLessonId } }),
+        ...remainingIds.map((id) =>
+            db.lesson.update({ where: { id }, data: { orderIndex: -id } })
+        ),
         ...remainingIds.map((id, idx) =>
             db.lesson.update({ where: { id }, data: { orderIndex: idx + 1 } })
         ),
@@ -478,15 +513,18 @@ export const reorderLessons = async (moduleId, instructorId, orderedIds) => {
     const existingIds = targetModule.lessons.map((l) => l.id);
     const validOrderedIds = validateExactOrderIds(orderedIds, existingIds, 'lesson');
 
-    const updatedLessons = await db.$transaction(
-        validOrderedIds.map((id, idx) =>
+    const txResults = await db.$transaction([
+        ...validOrderedIds.map((id) =>
+            db.lesson.update({ where: { id }, data: { orderIndex: -id } })
+        ),
+        ...validOrderedIds.map((id, idx) =>
             db.lesson.update({
                 where: { id },
                 data: { orderIndex: idx + 1 },
                 select: { id: true, title: true, orderIndex: true },
             })
-        )
-    );
+        ),
+    ]);
 
-    return updatedLessons;
+    return txResults.slice(validOrderedIds.length);
 };

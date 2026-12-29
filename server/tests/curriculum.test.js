@@ -165,6 +165,20 @@ describe('Curriculum Edit, Delete, Reorder & Course Deletion Tests', () => {
 			expect(delLastLesson.status).toBe(400);
 			expect(delLastLesson.body.message).toMatch(/unpublish the course first/i);
 		});
+
+		it('should reject creating duplicate orderIndex for modules and lessons (409 Conflict)', async () => {
+			const dupMod = await request(app)
+				.post(`/api/v1/courses/${courseId}/modules`)
+				.set('Authorization', `Bearer ${instructorToken}`)
+				.send({ title: 'Duplicate Order Mod', orderIndex: 1 });
+			expect(dupMod.status).toBe(409);
+
+			const dupLesson = await request(app)
+				.post(`/api/v1/modules/${mod1Id}/lessons`)
+				.set('Authorization', `Bearer ${instructorToken}`)
+				.send({ title: 'Duplicate Order Lesson', orderIndex: 1 });
+			expect(dupLesson.status).toBe(409);
+		});
 	});
 
 	describe('Once Students Enroll (Structural Lock) & Course Deletion Rules', () => {

@@ -77,7 +77,7 @@ model Module {
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
   lessons    Lesson[]
 
-  @@index([courseId])
+  @@unique([courseId, orderIndex])
   @@map("modules")
 }
 
@@ -95,7 +95,7 @@ model Lesson {
   progresses LessonProgress[]
   quizzes    Quiz[]
 
-  @@index([moduleId])
+  @@unique([moduleId, orderIndex])
   @@map("lessons")
 }
 

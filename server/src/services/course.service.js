@@ -614,6 +614,20 @@ export const saveFullCourse = async (courseId, instructorId, payload) => {
                 }
             }
 
+            // Place surviving modules/lessons at unique negative positions (-id)
+            // Prevents PostgreSQL P2002 collisions during reordering or cross-module moves
+            if (!isLocked) {
+                if (submittedModuleIds.length > 0) {
+                    await tx.$executeRaw`UPDATE modules SET order_index = -id WHERE course_id = ${parsedCourseId}`;
+                }
+                if (submittedLessonIds.length > 0) {
+                    await tx.$executeRaw`
+                        UPDATE lessons SET order_index = -id
+                        WHERE module_id IN (SELECT id FROM modules WHERE course_id = ${parsedCourseId})
+                    `;
+                }
+            }
+
             // Upsert/update modules and lessons sequentially preserving orderIndex
             for (let mIdx = 0; mIdx < modules.length; mIdx++) {
                 const mod = modules[mIdx];
